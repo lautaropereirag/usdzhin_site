@@ -16,7 +16,7 @@ const Footer = () => {
               Datos actualizados cada minuto
             </p>
             <p className="text-xs text-[color:var(--text-color)] opacity-50 uppercase tracking-widest font-medium">
-              Fuente: DolarApi y ComparaDolar
+              Fuente: DolarApi, ComparaDolar y ComparaPix
             </p>
             <a 
               href="https://github.com/lautaropereirag/usdzhinbot" 

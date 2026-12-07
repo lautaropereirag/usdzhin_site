@@ -26,6 +26,10 @@ export default function ProvidersList() {
         );
     }
 
+    // El real por Pix tiene una sola punta: ahi ningun proveedor trae venta y
+    // la linea de spread seria "N/A" repetido en todas las filas.
+    const hasSpread = data.some((provider) => provider.bid > 0);
+
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {data.map((provider, idx) => (
@@ -64,6 +68,14 @@ export default function ProvidersList() {
                                         Actualiza lento
                                     </span>
                                 )}
+                                {provider.hasFees && (
+                                    <span
+                                        title="El precio no incluye las comisiones que cobra este proveedor."
+                                        className="text-[9px] bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full uppercase font-bold tracking-widest"
+                                    >
+                                        Comisión aparte
+                                    </span>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -73,7 +85,9 @@ export default function ProvidersList() {
                                 {currencyFormatter.format(provider.ask)}
                             </span>
                             <div className="flex items-center justify-end gap-1 text-[10px] font-bold text-slate-400 dark:text-slate-500 mt-0.5 uppercase tracking-widest tabular-nums">
-                                <span>Sp: {provider.ask && provider.bid ? currencyFormatter.format(provider.ask - provider.bid) : 'N/A'}</span>
+                                {hasSpread && (
+                                    <span>Sp: {provider.ask && provider.bid ? currencyFormatter.format(provider.ask - provider.bid) : 'N/A'}</span>
+                                )}
                                 {provider.pct_variation > 0 ? <ArrowUpIcon className="w-3 h-3 text-rose-500" /> : provider.pct_variation < 0 ? <ArrowDownIcon className="w-3 h-3 text-emerald-500" /> : null}
                             </div>
                         </div>

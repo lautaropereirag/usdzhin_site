@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import ReactGA from "react-ga4";
 import Hero from "@components/Hero";
+import EntryFilm from "@components/EntryFilm";
 import Card from "@components/Card";
 import Layout from "@components/Layout";
 import Divisor from "@components/Divisor";
@@ -88,17 +89,25 @@ const App = () => {
 
   return (
     <Layout>
+      {/* Fuera del container: la pelicula ocupa la pantalla de borde a borde.
+          Donde no puede correr queda la portada de siempre, tal cual estaba. */}
+      <EntryFilm
+        fallback={
+          <section className="container mx-auto px-4 sm:px-6 lg:px-20">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6 }}
+            >
+              <Hero />
+            </motion.div>
+          </section>
+        }
+      />
       <AnimatePresence>
-        <section className="container mx-auto px-4 sm:px-6 lg:px-20">
-          <motion.div
-            key="hero"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <Hero />
-          </motion.div>
-
+        {/* relative: tiene que pintarse arriba de la pantalla fijada de la
+            pelicula, que es la que deja subir encima al final. */}
+        <section className="relative container mx-auto px-4 sm:px-6 lg:px-20">
           <motion.div
             key="calculadora"
             className="mt-8 mb-10 sm:mt-12"

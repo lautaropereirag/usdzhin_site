@@ -19,6 +19,7 @@ const SelectBox = () => {
         { icon: "◈", label: "Tether (USDT)", name: "usdt" },
         { icon: "₿", label: "Bitcoin (BTC)", name: "btc" },
         { icon: "Ξ", label: "Ethereum (ETH)", name: "eth" },
+        { icon: "R$", label: "Pix (BRL)", name: "brl" },
     ];
 
     useEffect(() => {

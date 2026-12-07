@@ -13,6 +13,11 @@ const currencyFormatter = new Intl.NumberFormat("es-AR", {
     maximumFractionDigits: 2,
 });
 
+const percentFormatter = new Intl.NumberFormat("es-AR", {
+    style: "percent",
+    maximumFractionDigits: 1,
+});
+
 // Con montos grandes el total no entra en una tarjeta de un tercio de ancho,
 // asi que la tipografia baja por tramos en vez de desbordar.
 const priceSizeClass = (value) => {
@@ -31,6 +36,7 @@ export default function BestPricesCard() {
         runnerUpBuy,
         runnerUpSell,
         podiumIs24x7,
+        references,
         selectedCurrency,
         loading,
     } = useSelector((state) => state.prices);
@@ -50,6 +56,34 @@ export default function BestPricesCard() {
     }
 
     const ticker = selectedCurrency.label.match(/\(([^)]+)\)/)?.[1] ?? "";
+    const isPix = selectedCurrency.name === "brl";
+
+    // El real trae ademas lo que sale pagar con tarjeta. No compite en el podio,
+    // pero es contra lo que alguien que viaja decide si le conviene el Pix, asi
+    // que cada una dice cuanto se aleja del mejor Pix, para el lado que sea.
+    // Sin un Pix contra el cual medir no se muestran: solas parecerian el podio.
+    const bestPix = bestBuy && bestBuy.length > 0 ? bestBuy[0].ask : null;
+    const referenceCards = bestPix === null ? [] : references.map((reference) => {
+        const diff = reference.ask - bestPix;
+        return {
+            providers: [{
+                prettyName: "Ver cotización",
+                logoUrl: reference.logo || default_img,
+                url: reference.url || "#",
+            }],
+            unitPrice: reference.ask,
+            unitDelta: null,
+            runnerUp: null,
+            title: reference.prettyName,
+            note: diff > 0
+                ? `Con el mejor Pix ahorrás ${currencyFormatter.format(diff)} por ${ticker} (${percentFormatter.format(diff / reference.ask)})`
+                : diff < 0
+                    ? `Sale ${currencyFormatter.format(-diff)} menos por ${ticker} que el mejor Pix`
+                    : null,
+            noteIsSaving: diff > 0,
+            type: "reference",
+        };
+    });
 
     const toProviders = (list) => list.map(p => ({
         prettyName: p.prettyName,
@@ -68,6 +102,7 @@ export default function BestPricesCard() {
             runnerUp: runnerUpBuy,
             deltaVerb: "Ahorrás",
             deltaExtra: "",
+            title: isPix ? "Mejor Pix" : "Mejor Compra",
             type: "buy",
         },
         bestSell && bestSell.length > 0 && {
@@ -77,6 +112,7 @@ export default function BestPricesCard() {
             runnerUp: runnerUpSell,
             deltaVerb: "Cobrás",
             deltaExtra: " más",
+            title: "Mejor Venta",
             type: "sell",
         },
         bestSpread && bestSpread.length > 0 && {
@@ -86,8 +122,10 @@ export default function BestPricesCard() {
             // un "segundo mejor spread" no le dice nada al usuario.
             unitDelta: null,
             runnerUp: null,
+            title: "Menor Spread",
             type: "spread",
         },
+        ...referenceCards,
     ].filter(Boolean);
 
     if (cards.length === 0) return null;
@@ -117,7 +155,7 @@ export default function BestPricesCard() {
                             </div>
                         )}
                         <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
-                            {card.type === "buy" ? "Mejor Compra" : card.type === "sell" ? "Mejor Venta" : "Menor Spread"}
+                            {card.title}
                         </h3>
                         {/* El podio compara solo entre proveedores que operan a toda hora,
                             asi que la tarjeta lo dice: en la lista de abajo puede haber un
@@ -149,6 +187,14 @@ export default function BestPricesCard() {
                             <span className="inline-block mt-3 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                                 {card.deltaVerb} {currencyFormatter.format(card.unitDelta)}{card.deltaExtra} por {ticker}{" "}
                                 vs {card.runnerUp.prettyName} ({currencyFormatter.format(card.runnerUp.price)})
+                            </span>
+                        )}
+
+                        {card.note && (
+                            <span className={`inline-block mt-3 px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums ${card.noteIsSaving
+                                ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}`}>
+                                {card.note}
                             </span>
                         )}
                     </div>

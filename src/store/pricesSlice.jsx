@@ -1,7 +1,15 @@
 import axios from "axios";
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import { adaptPixQuotes } from "@lib/pix";
 
 export const fetchPrices = createAsyncThunk("prices/fetch", async (currencyName = "usd") => {
+  // El real no sale de comparadolar sino de ComparaPix, con otro shape y a
+  // traves del proxy propio (ver api/pix.js).
+  if (currencyName === "brl") {
+    const response = await axios.get("/api/pix");
+    return adaptPixQuotes(response.data);
+  }
+
   const endpoint = `https://api.comparadolar.ar/${currencyName}`;
   const response = await axios.get(endpoint);
   return response.data;
@@ -24,6 +32,9 @@ const pricesSlice = createSlice({
     // lo es y hubo que caer a la lista completa: ahi la tarjeta no puede decir
     // que el ganador opera a toda hora.
     podiumIs24x7: false,
+    // Precios que no compiten en el podio pero sirven de vara: hoy, lo que sale
+    // un real pagando con tarjeta. Vacio en todas las divisas menos el real.
+    references: [],
     selectedCurrency: { icon: "$", label: "US Dolar (USD)", name: "usd" },
     // Momento del ultimo fetch exitoso. comparadolar no manda timestamp propio,
     // asi que esto es lo unico honesto que se puede mostrar como "actualizado".
@@ -44,6 +55,7 @@ const pricesSlice = createSlice({
       state.runnerUpBuy = null;
       state.runnerUpSell = null;
       state.podiumIs24x7 = false;
+      state.references = [];
     },
   },
   extraReducers: (builder) => {
@@ -57,7 +69,9 @@ const pricesSlice = createSlice({
 
         const isStable = ["usd", "usdt", "usdc"].includes(state.selectedCurrency.name);
 
-        const normalizedData = action.payload.map(provider => {
+        state.references = action.payload.filter(provider => provider.isReference);
+
+        const normalizedData = action.payload.filter(provider => !provider.isReference).map(provider => {
           let ask = provider.totalAsk || provider.ask || 0;
           let bid = provider.totalBid || provider.bid || 0;
 

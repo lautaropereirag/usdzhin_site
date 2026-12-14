@@ -1,6 +1,4 @@
 import { useSelector } from "react-redux";
-import ArrowUpIcon from "@icons/ArrowUpIcon";
-import ArrowDownIcon from "@icons/ArrowDownIcon";
 import default_img from "@assets/default_img.png";
 
 const currencyFormatter = new Intl.NumberFormat("es-AR", {
@@ -30,70 +28,78 @@ export default function ProvidersList() {
     // la linea de spread seria "N/A" repetido en todas las filas.
     const hasSpread = data.some((provider) => provider.bid > 0);
 
+    // Filas con una raya fina, no tarjetas: es una lista para recorrer con la
+    // vista, y en dos columnas entra entera sin scrollear tanto.
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {data.map((provider, idx) => (
-                <a
-                    key={idx}
-                    href={provider.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bg-[color:var(--card-bg)] rounded-2xl p-5 border border-[color:var(--border-color)] hover:bg-slate-50 dark:hover:bg-white/[0.04] hover:border-slate-300 dark:hover:border-slate-600 transition-colors duration-200 flex items-center justify-between group"
-                >
-                    <div className="flex items-center gap-4 min-w-0">
-                        <div className="relative shrink-0">
-                            <img
-                                src={provider.logoUrl || provider.logo || default_img}
-                                alt={provider.prettyName}
-                                className="h-10 w-10 sm:h-12 sm:w-12 rounded-full object-cover border border-[color:var(--border-color)] bg-white"
-                                onError={(e) => {
-                                    e.target.onerror = null;
-                                    e.target.src = default_img;
-                                }}
-                            />
-                        </div>
-                        <div className="min-w-0">
-                            <h4 className="font-semibold text-base sm:text-lg text-[color:var(--text-color)] transition-colors tracking-tight truncate">
-                                {provider.prettyName}
-                            </h4>
-                            <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                                {provider.isBank && (
-                                    <span className="text-[9px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full uppercase font-bold tracking-widest">Banco</span>
-                                )}
-                                {provider.slowChange && (
-                                    <span
-                                        title="Este proveedor actualiza su cotización con poca frecuencia: el precio puede estar desactualizado."
-                                        className="text-[9px] bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full uppercase font-bold tracking-widest"
-                                    >
-                                        Actualiza lento
+        <ul className="grid grid-cols-1 gap-x-10 lg:grid-cols-2">
+            {data.map((provider, idx) => {
+                const tags = [
+                    provider.isBank && { text: "Banco" },
+                    provider.slowChange && {
+                        text: "Actualiza lento",
+                        title: "Este proveedor actualiza su cotización con poca frecuencia: el precio puede estar desactualizado.",
+                        warn: true,
+                    },
+                    provider.hasFees && {
+                        text: "Comisión aparte",
+                        title: "El precio no incluye las comisiones que cobra este proveedor.",
+                        warn: true,
+                    },
+                ].filter(Boolean);
+                return (
+                    <li key={idx} className="border-b border-[color:var(--border-color)]">
+                        <a
+                            href={provider.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-between gap-4 py-3.5 transition-opacity duration-200 hover:opacity-70"
+                        >
+                            <span className="flex min-w-0 items-center gap-3">
+                                <img
+                                    src={provider.logoUrl || provider.logo || default_img}
+                                    alt=""
+                                    className="h-7 w-7 shrink-0 rounded-full bg-white object-cover"
+                                    onError={(e) => {
+                                        e.target.onerror = null;
+                                        e.target.src = default_img;
+                                    }}
+                                />
+                                <span className="min-w-0">
+                                    <span className="block truncate text-base font-semibold text-[color:var(--text-color)]">
+                                        {provider.prettyName}
                                     </span>
-                                )}
-                                {provider.hasFees && (
-                                    <span
-                                        title="El precio no incluye las comisiones que cobra este proveedor."
-                                        className="text-[9px] bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full uppercase font-bold tracking-widest"
-                                    >
-                                        Comisión aparte
-                                    </span>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                    <div className="text-right shrink-0 pl-3">
-                        <div className="flex flex-col">
-                            <span className="text-lg sm:text-xl font-bold text-[color:var(--text-color)] tracking-tighter tabular-nums">
-                                {currencyFormatter.format(provider.ask)}
+                                    {tags.length > 0 && (
+                                        <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                                            {tags.map((tag, tIdx) => (
+                                                <span key={tag.text} title={tag.title} className={tag.warn ? "text-amber-700 dark:text-amber-400" : undefined}>
+                                                    {tIdx > 0 && " · "}
+                                                    {tag.text}
+                                                </span>
+                                            ))}
+                                        </span>
+                                    )}
+                                </span>
                             </span>
-                            <div className="flex items-center justify-end gap-1 text-[10px] font-bold text-slate-400 dark:text-slate-500 mt-0.5 uppercase tracking-widest tabular-nums">
+                            <span className="shrink-0 text-right tabular-nums">
+                                <span className="block text-lg font-semibold text-[color:var(--text-color)]">
+                                    {currencyFormatter.format(provider.ask)}
+                                    {/* Sube es peor para quien compra: rojo; baja, verde. */}
+                                    {provider.pct_variation > 0 ? (
+                                        <span title="Subió" className="ml-1.5 text-xs text-rose-600 dark:text-rose-400">↑</span>
+                                    ) : provider.pct_variation < 0 ? (
+                                        <span title="Bajó" className="ml-1.5 text-xs text-emerald-600 dark:text-emerald-400">↓</span>
+                                    ) : null}
+                                </span>
                                 {hasSpread && (
-                                    <span>Sp: {provider.ask && provider.bid ? currencyFormatter.format(provider.ask - provider.bid) : 'N/A'}</span>
+                                    <span className="block text-xs text-slate-500 dark:text-slate-400">
+                                        Spread {provider.ask && provider.bid ? currencyFormatter.format(provider.ask - provider.bid) : "N/A"}
+                                    </span>
                                 )}
-                                {provider.pct_variation > 0 ? <ArrowUpIcon className="w-3 h-3 text-rose-500" /> : provider.pct_variation < 0 ? <ArrowDownIcon className="w-3 h-3 text-emerald-500" /> : null}
-                            </div>
-                        </div>
-                    </div>
-                </a>
-            ))}
-        </div>
+                            </span>
+                        </a>
+                    </li>
+                );
+            })}
+        </ul>
     );
 }

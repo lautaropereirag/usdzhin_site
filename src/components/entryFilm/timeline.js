@@ -18,6 +18,11 @@ export const TIMELINE = {
   scatter: [0.64, 1],
 };
 
+// Donde descansa el scroll: portada, billete de frente y billete ya en
+// caracteres. Entre dos no se queda: la pelicula sigue sola hasta la que viene.
+// En cada una los textos tienen que estar enteros o no estar.
+export const STOPS = [0, TIMELINE.wave[0], 0.63];
+
 export const clamp01 = (value) => Math.min(1, Math.max(0, value));
 
 export const span = (progress, [from, to]) => clamp01((progress - from) / (to - from));

@@ -4,13 +4,13 @@ import Hero from "@components/Hero";
 import EntryFilm from "@components/EntryFilm";
 import Card from "@components/Card";
 import Layout from "@components/Layout";
-import Divisor from "@components/Divisor";
+import SectionTitle from "@components/SectionTitle";
+import SelectBox from "@components/SelectBox";
 import InfoCard from "@components/InfoCard";
 import { fetchUSDC } from "@store/usdcSlice";
 import Calculator from "@components/Calculator";
 import { fetchDollars } from "@store/dolarSlice";
 import { fetchPrices } from "@store/pricesSlice";
-import DivisorAlert from "@components/DivisorAlert";
 import ProvidersList from "@components/ProvidersList";
 import { useDispatch, useSelector } from "react-redux";
 import BestPricesCard from "@components/BestPricesCard";
@@ -19,6 +19,18 @@ import { motion, AnimatePresence } from "framer-motion";
 // El footer promete datos actualizados cada minuto: este es el intervalo que
 // hace que sea cierto.
 const refresh_ms = 60000;
+
+const Band = ({ id, tinted = false, className = "", delay = 0, children }) => (
+  <motion.section
+    id={id}
+    initial={{ opacity: 0, y: 20 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.6, delay }}
+    className={`relative py-14 sm:py-20 ${tinted ? "bg-[color:var(--band-color)]" : ""} ${className}`}
+  >
+    <div className="container mx-auto px-4 sm:px-6 lg:px-20">{children}</div>
+  </motion.section>
+);
 
 const App = () => {
   const dispatch = useDispatch();
@@ -72,17 +84,6 @@ const App = () => {
   // una vez por minuto.
   const isLoading = (loadingDollars || loadingUSDC) && (!dollars || dollars.length === 0);
 
-  const fechaActualizacion =
-    dollars && dollars.length > 0
-      ? new Date(dollars[0].fechaActualizacion).toLocaleString("es-AR", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-      : "";
-
   const filteredDollars = dollars
     ? dollars.filter((item) => item.casa !== "mayorista")
     : [];
@@ -104,109 +105,79 @@ const App = () => {
           </section>
         }
       />
+      {/* Cada seccion es una franja de borde a borde y se alternan dos fondos:
+          asi se lee donde termina una y empieza la otra sin cajas ni divisores.
+          relative: tienen que pintarse arriba de la pantalla fijada de la
+          pelicula, que es la que deja subir encima al final. */}
       <AnimatePresence>
-        {/* relative: tiene que pintarse arriba de la pantalla fijada de la
-            pelicula, que es la que deja subir encima al final. */}
-        <section className="relative container mx-auto px-4 sm:px-6 lg:px-20">
-          <motion.div
-            key="calculadora"
-            className="mt-8 mb-10 sm:mt-12"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-          >
+        {/* Primero lo que responde "donde conviene ahora", sin escribir nada.
+            Las monedas van arriba de todo porque cambian la pagina entera: dentro
+            de la calculadora parecian solo de ella. Aca aterriza la pelicula. */}
+        <Band key="best-prices" id="cotizaciones" tinted delay={0.2}>
+          <SectionTitle id="precios" aside={<SelectBox />}>Mejores precios</SectionTitle>
+          <div className="mt-4">
+            <BestPricesCard />
+          </div>
+        </Band>
+
+        <Band key="calculadora" id="calculadora" delay={0.4}>
+          <SectionTitle>Calculá cuánto te queda</SectionTitle>
+          <p className="mt-3 max-w-xl text-sm text-slate-500 dark:text-slate-400">
+            Poné un monto y te decimos cuánto recibís con el mejor proveedor, y cuánto con los que siguen.
+          </p>
+          <div className="mt-8">
             <Calculator />
-          </motion.div>
+          </div>
+        </Band>
 
-          <motion.div
-            key="best-prices"
-            className="mb-6"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.4 }}
-          >
-            <section className="mt-6 mb-6">
-              <Divisor />
-            </section>
-            <span id="precios" className="w-full text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Mejores precios</span>
-
-            <div className="mt-6">
-              <BestPricesCard />
-            </div>
-
-            <section id="proveedores" className="mt-8 mb-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-                <span className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">Todos los proveedores</span>
-                {/* Las filas no repiten "ARS" una por una: alcanza con decirlo
-                    una vez arriba de la lista que describe. */}
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
-                  Valores en ARS
-                </span>
-              </div>
+        <Band key="providers" tinted delay={0.4}>
+          {/* Las filas no repiten "ARS" una por una: alcanza con decirlo
+              una vez arriba de la lista que describe. */}
+          <section id="proveedores">
+            <SectionTitle aside="Valores en ARS">Todos los proveedores</SectionTitle>
+            <div className="mt-4">
               <ProvidersList />
-            </section>
-          </motion.div>
+            </div>
+          </section>
+        </Band>
 
-          {!isLoading && (
-            <motion.div
-              key="dollars-section"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.6 }}
-            >
-              <section className="mt-6 mb-6">
-                <Divisor />
-              </section>
-              <div className="flex items-center justify-between">
-                <span id="dolares" className="w-full text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Precio dolares</span>
-                <div className="flex justify-end items-center w-full gap-2">
-                  <span className="text-sm font-medium text-slate-500 dark:text-slate-400 uppercase tracking-widest">(Última actualización: </span>
-                  <span className="text-sm font-medium text-slate-500 dark:text-slate-400 uppercase tracking-widest">{fechaActualizacion || ""})</span>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-                {filteredDollars.map((item, index) => (
-                  <motion.div
-                    key={`${item.nombre}-${index}`}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6, delay: index * 0.1 }}
-                  >
-                    <Card
-                      title={item.nombre}
-                      priceBuy={item.compra}
-                      priceSell={item.venta}
-                      variation={item.variacion || "0"}
-                    />
-                  </motion.div>
-                ))}
-              </div>
+        {!isLoading && (
+          <Band key="dollars" delay={0.6}>
+            <SectionTitle id="dolares">Precio dólares</SectionTitle>
+            <div className="mt-4 grid grid-cols-1 gap-x-10 lg:grid-cols-2">
+              {filteredDollars.map((item, index) => (
+                <Card
+                  key={`${item.nombre}-${index}`}
+                  title={item.nombre}
+                  priceBuy={item.compra}
+                  priceSell={item.venta}
+                />
+              ))}
+            </div>
+          </Band>
+        )}
 
-              <section className="mt-6">
-                <DivisorAlert />
-              </section>
-
-              <section id="info" className="mt-6">
+        {!isLoading && (
+          <Band key="info" tinted delay={0.6}>
+            <section id="info">
+              <SectionTitle>Antes de operar</SectionTitle>
+              <div className="mt-6">
                 <InfoCard />
-              </section>
+              </div>
+            </section>
+          </Band>
+        )}
 
-              <section className="mt-6 mb-6">
-                <Divisor />
-              </section>
-            </motion.div>
-          )}
-
-          {isLoading && (
-            <motion.div
-              key="loading"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="h-64 flex items-center justify-center"
-            >
-              <span className="text-[color:var(--text-blue-600)]">Cargando...</span>
-            </motion.div>
-          )}
-        </section>
+        {isLoading && (
+          <motion.div
+            key="loading"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="relative h-64 flex items-center justify-center"
+          >
+            <span className="text-[color:var(--text-blue-600)]">Cargando...</span>
+          </motion.div>
+        )}
       </AnimatePresence>
     </Layout>
   );

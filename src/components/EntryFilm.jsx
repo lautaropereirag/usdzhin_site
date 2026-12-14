@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTheme } from "@context/ThemeContext";
-import { clamp01, span } from "./entryFilm/timeline";
+import { STOPS, clamp01, span } from "./entryFilm/timeline";
+
+// Cuanto puede quedar el scroll de una parada y seguir contando como parado en
+// ella, en px: los navegadores redondean la posicion.
+const STOP_SLACK = 2;
+const IDLE_MS = 140;
+
+const easeInOutSine = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 
 // La pelicula necesita WebGL 2 y es puro movimiento atado al scroll: sin
 // soporte, o con movimiento reducido, se muestra la portada de reemplazo.
@@ -35,18 +42,24 @@ const Film = ({ onUnsupported }) => {
     };
     const leaving = span(progress, [0.14, 0.24]);
     show(introRef, 1 - leaving, -24 * leaving);
-    show(middleRef, span(progress, [0.3, 0.38]) * (1 - span(progress, [0.56, 0.63])));
+    // Se va antes de la parada de 0.63: ahi el billete tiene que quedar solo.
+    show(middleRef, span(progress, [0.3, 0.38]) * (1 - span(progress, [0.52, 0.59])));
     show(hintRef, 1 - span(progress, [0.01, 0.06]));
     show(skipRef, 1 - span(progress, [0.8, 0.86]));
   }, []);
 
-  const readProgress = useCallback(() => {
+  // Donde empieza la pelicula en el documento y cuanto scroll dura.
+  const readTrack = useCallback(() => {
     const section = sectionRef.current;
-    if (!section) return 0;
+    if (!section) return null;
     const rect = section.getBoundingClientRect();
-    const travel = rect.height - window.innerHeight;
-    return travel > 0 ? clamp01(-rect.top / travel) : 0;
+    return { top: rect.top + window.scrollY, travel: rect.height - window.innerHeight };
   }, []);
+
+  const readProgress = useCallback(() => {
+    const track = readTrack();
+    return track && track.travel > 0 ? clamp01((window.scrollY - track.top) / track.travel) : 0;
+  }, [readTrack]);
 
   useEffect(() => {
     themeRef.current = theme;
@@ -59,10 +72,133 @@ const Film = ({ onUnsupported }) => {
     let disposed = false;
     let scene = null;
 
+    // Paradas: el scroll no descansa a medio pasar. Cuando se queda quieto
+    // entre dos, sigue solo hasta la que viene en el sentido en que se movio.
+    // La ultima es la primera franja ya acomodada bajo el topbar; de ahi para
+    // abajo el scroll es libre.
+    let rest = window.scrollY;
+    let idleId = 0;
+    let glideId = 0;
+    let glideDir = 0;
+    // Donde dejo el scroll el ultimo cuadro del recorrido automatico.
+    let glideY = 0;
+    // Sentido a retomar si lo cortan y despues nadie mueve el scroll.
+    let resume = 0;
+    let touching = false;
+
+    const readStops = () => {
+      const track = readTrack();
+      if (!track || track.travel <= 0) return null;
+      const end = track.top + track.travel;
+      const stops = STOPS.map((stop) => track.top + stop * track.travel);
+      const content = document.getElementById("cotizaciones");
+      if (!content) return { stops: [...stops, end], travel: track.travel };
+      // El mismo margen que usan las anclas, para caer donde cae /#cotizaciones.
+      const margin = parseFloat(getComputedStyle(content).scrollMarginTop) || 0;
+      const anchor = content.getBoundingClientRect().top + window.scrollY - margin;
+      // Con la pagina corta (sin datos) el ancla puede quedar donde el scroll
+      // no llega: ahi el recorrido nunca terminaria y volveria a arrancar solo.
+      const bottom = document.documentElement.scrollHeight - window.innerHeight;
+      return { stops: [...stops, Math.min(Math.max(end, anchor), bottom)], travel: track.travel };
+    };
+
+    // Mientras sigue sola, girar la rueda en el mismo sentido no suma; en
+    // contra, la corta.
+    const onWheel = (event) => {
+      if (!event.deltaY) return;
+      if (Math.sign(event.deltaY) === glideDir) event.preventDefault();
+      else stopGlide();
+    };
+
+    const endGlide = () => {
+      cancelAnimationFrame(glideId);
+      glideId = 0;
+      window.removeEventListener("wheel", onWheel);
+    };
+
+    const settle = () => {
+      window.clearTimeout(idleId);
+      idleId = window.setTimeout(glide, IDLE_MS);
+    };
+
+    function stopGlide() {
+      if (!glideId) return;
+      endGlide();
+      // Desde donde lo dejo el recorrido, no desde donde esta ahora: el que lo
+      // corto pudo haber movido ya el scroll, y ese movimiento es el que dice
+      // para que lado seguir.
+      rest = glideY;
+      resume = glideDir;
+      settle();
+    }
+
+    function glide() {
+      idleId = 0;
+      if (touching || glideId) return;
+      const found = readStops();
+      if (!found) return;
+      const { stops, travel } = found;
+      const from = window.scrollY;
+      const last = stops[stops.length - 1];
+      if (from >= last - STOP_SLACK) {
+        rest = last;
+        resume = 0;
+        return;
+      }
+
+      const heading = from > rest + STOP_SLACK ? 1 : from < rest - STOP_SLACK ? -1 : resume;
+      resume = 0;
+      let goal;
+      if (heading > 0) goal = stops.find((stop) => stop >= from - STOP_SLACK);
+      else if (heading < 0) goal = [...stops].reverse().find((stop) => stop <= from + STOP_SLACK);
+      else goal = stops.reduce((a, b) => (Math.abs(b - from) < Math.abs(a - from) ? b : a));
+      if (goal === undefined || Math.abs(goal - from) < 1) {
+        rest = goal ?? from;
+        return;
+      }
+
+      const duration = Math.min(2000, Math.max(700, (Math.abs(goal - from) / travel) * 4200));
+      const start = performance.now();
+      glideY = from;
+      glideDir = Math.sign(goal - from);
+      // No pasivo y solo mientras dura: asi la rueda no paga ese costo el resto
+      // del tiempo.
+      window.addEventListener("wheel", onWheel, { passive: false });
+
+      const step = (now) => {
+        // Si el scroll no esta donde lo dejo el cuadro anterior, lo movio otro
+        // (un ancla, el logo, el teclado): manda ese.
+        if (Math.abs(window.scrollY - glideY) > STOP_SLACK) {
+          stopGlide();
+          return;
+        }
+        const t = clamp01((now - start) / duration);
+        glideY = from + (goal - from) * easeInOutSine(t);
+        window.scrollTo({ top: glideY, behavior: "instant" });
+        if (t < 1) {
+          glideId = requestAnimationFrame(step);
+        } else {
+          endGlide();
+          rest = goal;
+        }
+      };
+      glideId = requestAnimationFrame(step);
+    }
+
+    const onTouchStart = () => {
+      touching = true;
+      stopGlide();
+    };
+    const onTouchEnd = (event) => {
+      touching = event.touches.length > 0;
+      settle();
+    };
+
     const onScroll = () => {
       const progress = readProgress();
       if (scene) scene.setProgress(progress);
       else applyProgress(progress);
+      if (!glideId) settle();
     };
 
     // Fuera de pantalla el billete no sigue al mouse: seria dibujar para nadie.
@@ -105,18 +241,26 @@ const Film = ({ onUnsupported }) => {
 
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("pointermove", onPointer, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
     onScroll();
 
     return () => {
       disposed = true;
+      window.clearTimeout(idleId);
+      endGlide();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pointermove", onPointer);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
       observer.disconnect();
       visibility.disconnect();
       scene?.dispose();
       sceneRef.current = null;
     };
-  }, [applyProgress, readProgress, onUnsupported]);
+  }, [applyProgress, readProgress, readTrack, onUnsupported]);
 
 
   const caption = "absolute inset-x-5 bottom-[13svh] text-left sm:inset-x-auto sm:left-[6vw] sm:bottom-[11svh]";

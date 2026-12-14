@@ -1,7 +1,4 @@
 import { useSelector } from "react-redux";
-import ArrowUpIcon from "@icons/ArrowUpIcon";
-import ArrowDownIcon from "@icons/ArrowDownIcon";
-import InfoIcon from "@icons/InfoIcon";
 import SkeletonBestPriceCard from "./SkeletonBestPriceCard";
 import { motion } from "framer-motion";
 import default_img from "@assets/default_img.png";
@@ -22,9 +19,9 @@ const percentFormatter = new Intl.NumberFormat("es-AR", {
 // asi que la tipografia baja por tramos en vez de desbordar.
 const priceSizeClass = (value) => {
     const len = currencyFormatter.format(value).length;
-    if (len > 16) return "text-2xl sm:text-3xl";
-    if (len > 12) return "text-3xl sm:text-4xl";
-    return "text-4xl sm:text-5xl";
+    if (len > 16) return "text-xl sm:text-3xl";
+    if (len > 12) return "text-2xl sm:text-4xl";
+    return "text-3xl sm:text-5xl";
 };
 
 export default function BestPricesCard() {
@@ -33,8 +30,6 @@ export default function BestPricesCard() {
         bestBuy,
         bestSell,
         bestSpread,
-        runnerUpBuy,
-        runnerUpSell,
         podiumIs24x7,
         references,
         selectedCurrency,
@@ -45,8 +40,12 @@ export default function BestPricesCard() {
     // el spinner en cada fetch haria parpadear la seccion entera sin motivo:
     // mientras se revalida se sigue viendo el ultimo dato bueno.
     if (loading && !data) {
+        // Ocupa todo el espacio entre el titulo y el final de la franja (los
+        // margenes negativos cancelan el aire bajo el titulo y el padding de la
+        // franja): el ojo mide el centro contra la franja, no contra la caja. El
+        // alto se parece al del podio para que la pagina casi no salte.
         return (
-            <div className="flex flex-col items-center justify-center min-h-[12rem] w-full mb-12">
+            <div className="-mb-14 -mt-4 flex w-full min-h-[24.5rem] flex-col items-center justify-center sm:-mb-20 sm:min-h-[19rem]">
                 <div className="w-5 h-5 border-[2px] border-[color:var(--border-color)] border-t-[color:var(--text-blue-600)] rounded-full animate-spin"></div>
                 <span className="mt-4 text-[10px] uppercase tracking-widest font-semibold text-[color:var(--text-color)] opacity-40">
                     Calculando mejores precios...
@@ -72,13 +71,11 @@ export default function BestPricesCard() {
                 url: reference.url || "#",
             }],
             unitPrice: reference.ask,
-            unitDelta: null,
-            runnerUp: null,
             title: reference.prettyName,
             note: diff > 0
-                ? `Con el mejor Pix ahorrás ${currencyFormatter.format(diff)} por ${ticker} (${percentFormatter.format(diff / reference.ask)})`
+                ? `Con el mejor PIX ahorrás ${currencyFormatter.format(diff)} por ${ticker} (${percentFormatter.format(diff / reference.ask)})`
                 : diff < 0
-                    ? `Sale ${currencyFormatter.format(-diff)} menos por ${ticker} que el mejor Pix`
+                    ? `Sale ${currencyFormatter.format(-diff)} menos por ${ticker} que el mejor PIX`
                     : null,
             noteIsSaving: diff > 0,
             type: "reference",
@@ -96,32 +93,18 @@ export default function BestPricesCard() {
         bestBuy && bestBuy.length > 0 && {
             providers: toProviders(bestBuy),
             unitPrice: bestBuy[0].ask,
-            // Comprar mas barato es un ahorro: lo que se paga de mas en la
-            // siguiente opcion, por unidad.
-            unitDelta: runnerUpBuy ? runnerUpBuy.price - bestBuy[0].ask : null,
-            runnerUp: runnerUpBuy,
-            deltaVerb: "Ahorrás",
-            deltaExtra: "",
-            title: isPix ? "Mejor Pix" : "Mejor Compra",
+            title: isPix ? "Mejor PIX" : "Mejor Compra",
             type: "buy",
         },
         bestSell && bestSell.length > 0 && {
             providers: toProviders(bestSell),
             unitPrice: bestSell[0].bid,
-            unitDelta: runnerUpSell ? bestSell[0].bid - runnerUpSell.price : null,
-            runnerUp: runnerUpSell,
-            deltaVerb: "Cobrás",
-            deltaExtra: " más",
             title: "Mejor Venta",
             type: "sell",
         },
         bestSpread && bestSpread.length > 0 && {
             providers: toProviders(bestSpread),
             unitPrice: bestSpread[0].ask - bestSpread[0].bid,
-            // El spread ya es un costo, no una comparacion entre proveedores:
-            // un "segundo mejor spread" no le dice nada al usuario.
-            unitDelta: null,
-            runnerUp: null,
             title: "Menor Spread",
             type: "spread",
         },
@@ -131,105 +114,85 @@ export default function BestPricesCard() {
     if (cards.length === 0) return null;
 
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 w-full mb-10">
-            {cards.map((card, idx) => (
-                <motion.div
-                    initial={{ opacity: 0, y: 15 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4, delay: idx * 0.1 }}
-                    key={idx}
-                    className="bg-[color:var(--card-bg)] rounded-2xl p-6 shadow-sm border border-[color:var(--border-color)] hover:shadow-lg hover:border-slate-300 dark:hover:border-slate-600 transition-all duration-500 flex flex-col group relative overflow-hidden text-left"
-                >
-                    <div className="flex items-center gap-2 mb-6 relative z-10">
-                        {card.type === "buy" ? (
-                            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-500/10">
-                                <ArrowDownIcon className="text-emerald-500 w-4 h-4" />
-                            </div>
-                        ) : card.type === "sell" ? (
-                            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-rose-50 dark:bg-rose-500/10">
-                                <ArrowUpIcon className="text-rose-500 w-4 h-4" />
-                            </div>
-                        ) : (
-                            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-50 dark:bg-blue-500/10">
-                                <InfoIcon className="text-blue-500 w-4 h-4" />
-                            </div>
-                        )}
-                        <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
+        // Sin cajas, iconos ni pastillas: cada columna es una etiqueta, un numero
+        // y una linea de texto, separadas por una raya fina. Lo que se mira es el
+        // numero; lo demas acompana en chico.
+        <div className="w-full mb-10">
+            {/* El podio compara solo proveedores que operan a toda hora: se dice
+                una vez para las tres, no en cada una. Un banco de la lista de
+                abajo puede tener mejor precio y sin esto no cerraba. */}
+            {podiumIs24x7 && (
+                <p className="mb-5 text-xs text-slate-500 dark:text-slate-400">
+                    Entre proveedores que operan las 24 horas. Un banco puede tener mejor precio en horario bancario.
+                </p>
+            )}
+            {/* En escritorio la raya es una sola, de borde a borde, sobre las tres
+                columnas: una por columna, cortada por el espacio entre ellas, se
+                leia como tres pedazos sueltos. */}
+            <div className="grid grid-cols-1 gap-x-10 border-[color:var(--border-color)] lg:grid-cols-3 lg:border-t">
+                {cards.map((card, idx) => (
+                    // Hasta escritorio cada cifra es una fila (etiqueta y proveedor
+                    // a la izquierda, numero a la derecha): apiladas, las tres
+                    // ocupaban una pantalla entera, y de a dos quedaba una suelta.
+                    <motion.div
+                        initial={{ opacity: 0, y: 15 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.4, delay: idx * 0.1 }}
+                        key={idx}
+                        className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 border-t border-[color:var(--border-color)] pt-4 pb-5 text-left lg:flex lg:flex-col lg:border-t-0 lg:pt-5 lg:pb-8"
+                    >
+                        <h3 className="col-start-1 row-start-1 text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400">
                             {card.title}
                         </h3>
-                        {/* El podio compara solo entre proveedores que operan a toda hora,
-                            asi que la tarjeta lo dice: en la lista de abajo puede haber un
-                            precio mejor de un banco, y sin esta aclaracion no cerraba. */}
-                        {podiumIs24x7 && (
-                            <span
-                                title="El podio compara solo proveedores que operan 24/7. Un banco puede tener un precio mejor, pero solo en horario bancario y siendo cliente."
-                                className="text-[9px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded leading-none uppercase cursor-help"
-                            >
-                                24/7
-                            </span>
-                        )}
-                    </div>
 
-                    <div className="mb-6 relative z-10">
                         {/* El "$" solo es ambiguo justamente aca: en un sitio de
-                            cotizaciones puede leerse como dolares. El sufijo va al lado
-                            del numero grande, que es donde cae el ojo. */}
-                        <span className="flex items-baseline flex-wrap gap-x-1.5">
-                            <span className={`font-extrabold text-[color:var(--text-blue-800)] tracking-tighter tabular-nums ${priceSizeClass(card.unitPrice)}`}>
+                            cotizaciones puede leerse como dolares. El sufijo va al
+                            lado del numero grande, que es donde cae el ojo. */}
+                        <p className="col-start-2 row-start-1 row-span-2 flex items-baseline justify-end gap-x-1.5 self-center sm:gap-x-2 lg:mt-3 lg:self-start lg:flex-wrap lg:justify-start">
+                            <span className={`font-display leading-none text-slate-900 dark:text-white tabular-nums ${priceSizeClass(card.unitPrice)}`}>
                                 {currencyFormatter.format(card.unitPrice)}
                             </span>
-                            <span className="text-sm font-bold text-slate-400 dark:text-slate-500 tracking-wide">
+                            <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 tracking-wide">
                                 ARS
                             </span>
-                        </span>
+                        </p>
 
-                        {card.unitDelta > 0 && (
-                            <span className="inline-block mt-3 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                                {card.deltaVerb} {currencyFormatter.format(card.unitDelta)}{card.deltaExtra} por {ticker}{" "}
-                                vs {card.runnerUp.prettyName} ({currencyFormatter.format(card.runnerUp.price)})
-                            </span>
-                        )}
+                        <p className="col-start-1 mt-1 text-sm text-[color:var(--text-color)] opacity-80 lg:mt-4">
+                            {card.type !== "reference" && "En "}
+                            {card.providers.map((provider, pIdx) => (
+                                <span key={pIdx}>
+                                    {pIdx > 0 && (pIdx === card.providers.length - 1 ? " y " : ", ")}
+                                    <a
+                                        href={provider.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-baseline gap-1.5 font-semibold underline decoration-[color:var(--border-color)] underline-offset-4 transition-colors hover:decoration-current"
+                                    >
+                                        <img
+                                            src={provider.logoUrl}
+                                            alt=""
+                                            className="h-4 w-4 self-center rounded-full object-cover bg-white"
+                                            onError={(e) => {
+                                                e.target.onerror = null;
+                                                e.target.src = default_img;
+                                            }}
+                                        />
+                                        {provider.prettyName}
+                                    </a>
+                                </span>
+                            ))}
+                        </p>
 
                         {card.note && (
-                            <span className={`inline-block mt-3 px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums ${card.noteIsSaving
-                                ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}`}>
+                            <p className={`col-span-2 mt-1.5 text-sm tabular-nums ${card.noteIsSaving
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-slate-500 dark:text-slate-400"}`}>
                                 {card.note}
-                            </span>
+                            </p>
                         )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 mt-auto pt-4 border-t border-[color:var(--border-color)] relative z-10">
-                        {card.providers.map((provider, pIdx) => (
-                            <a
-                                key={pIdx}
-                                href={provider.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex items-center gap-2 bg-[color:var(--background-color)] hover:bg-[color:var(--border-color)]/30 px-3 py-1.5 rounded-full border border-[color:var(--border-color)] hover:border-[color:var(--border-color)]/80 transition-all duration-300"
-                            >
-                                <img
-                                    src={provider.logoUrl}
-                                    alt={provider.prettyName}
-                                    className="h-5 w-5 rounded-full object-cover bg-white"
-                                    onError={(e) => {
-                                        e.target.onerror = null;
-                                        e.target.src = default_img;
-                                    }}
-                                />
-                                <span className="text-xs font-semibold text-[color:var(--text-color)]">
-                                    {provider.prettyName}
-                                </span>
-                                {provider.is24x7 && (
-                                    <span className="text-[9px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded leading-none uppercase">
-                                        24/7
-                                    </span>
-                                )}
-                            </a>
-                        ))}
-                    </div>
-                </motion.div>
-            ))}
+                    </motion.div>
+                ))}
+            </div>
         </div>
     );
 }

@@ -11,7 +11,7 @@ const SYMBOL = "BRLARS";
 const PRETTY_NAMES = {
   arq: "ARQ",
   astropay: "AstroPay",
-  cocos: "Pix Cocos",
+  cocos: "PIX Cocos",
   p2pme: "P2P.me",
   satoshitango: "Satoshi Tango",
   uala: "Ualá",

@@ -5,7 +5,9 @@
   --background-color: #cce3ff88;
   --text-color: #1e293b;
   --card-bg: #ffffff;
-  --border-color: #dbeafe;
+  --border-color: #0f172a24;
+  /* Fondo de las franjas alternas: apenas distinto del de la pagina. */
+  --band-color: #ffffff8c;
   --scroll-thumb-bg: #bfdbfe;
   --scroll-thumb-hover-bg: #60a5fa;
   --scroll-fade-bg: rgba(240, 245, 255, 0.9);
@@ -21,6 +23,7 @@
   --text-color: #e2e8f0;
   --card-bg: #1a233a;
   --border-color: #283550;
+  --band-color: #111a2e;
   --scroll-thumb-bg: #283550;
   --scroll-thumb-hover-bg: #475569;
   --scroll-fade-bg: rgba(11, 17, 32, 0.9);
@@ -98,7 +101,7 @@
   }
 }
 
-/* Sin scroll-behavior: smooth a proposito. El nav del topbar anima el scroll el
+/* Sin scroll-behavior: smooth a proposito. El topbar anima el scroll el
    mismo, cuadro a cuadro, y las dos animaciones se pelearian. Esto sigue siendo
    para el caso de entrar directo a /#precios, y su valor tiene que coincidir con
    el TOP_OFFSET del topbar. */
@@ -157,4 +160,4 @@ body {
 
 .custom-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover-bg);
-}
+}

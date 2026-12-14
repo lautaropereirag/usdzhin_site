@@ -1,43 +1,29 @@
-/* eslint-disable no-unused-vars */
-import ArrowUpIcon from "@icons/ArrowUpIcon"
-import ArrowDownIcon from "@icons/ArrowDownIcon"
-import { motion } from "framer-motion"
+// DolarApi manda numeros pelados (1595, 1662.9): se formatean como el resto.
+const priceFormatter = new Intl.NumberFormat("es-AR", {
+  style: "currency",
+  currency: "ARS",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
+// Misma fila que la lista de proveedores: nombre a la izquierda, a la derecha
+// el precio al que se compran dolares (la venta de la casa) y abajo, en chico,
+// el otro lado. Dos columnas rotuladas en cada fila se leian como planilla.
 const Card = ({ title, priceBuy, priceSell }) => {
   return (
-    <>
-      <motion.div 
-        whileHover={{ y: -4 }}
-        transition={{ type: "spring", stiffness: 400, damping: 30 }}
-        className="bg-[color:var(--card-bg)] rounded-2xl p-6 shadow-sm border border-[color:var(--border-color)] hover:shadow-lg hover:border-slate-300 dark:hover:border-slate-600 transition-all duration-500 relative flex flex-col h-full group"
-      >
-        <div className="flex items-center justify-between mb-6 pb-4 border-b border-[color:var(--border-color)]">
-          <h3 className="text-lg font-semibold text-[color:var(--text-color)] tracking-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{title}</h3>
-        </div>
-
-        <div className="space-y-5 mt-auto">
-          {priceBuy !== undefined && (
-            <div className="flex justify-between items-end">
-              <div className="flex items-center space-x-2 text-slate-500 dark:text-slate-400">
-                <span className="text-xs font-semibold uppercase tracking-widest">Compra</span>
-                <ArrowDownIcon className="w-3.5 h-3.5 text-emerald-500" />
-              </div>
-              <span className="text-2xl font-bold text-[color:var(--text-color)] tracking-tighter">${priceBuy}</span>
-            </div>
-          )}
-
-          {priceSell !== undefined && (
-            <div className="flex justify-between items-end">
-              <div className="flex items-center space-x-2 text-slate-500 dark:text-slate-400">
-                <span className="text-xs font-semibold uppercase tracking-widest">Venta</span>
-                <ArrowUpIcon className="w-3.5 h-3.5 text-rose-500" />
-              </div>
-              <span className="text-2xl font-bold text-[color:var(--text-color)] tracking-tighter">${priceSell}</span>
-            </div>
-          )}
-        </div>
-      </motion.div>
-    </>
+    <div className="flex items-center justify-between gap-4 border-b border-[color:var(--border-color)] py-3.5">
+      <h3 className="min-w-0 truncate text-base font-semibold text-[color:var(--text-color)]">{title}</h3>
+      <span className="shrink-0 text-right tabular-nums">
+        <span className="block text-lg font-semibold text-[color:var(--text-color)]">
+          {priceSell !== undefined ? priceFormatter.format(priceSell) : "N/A"}
+        </span>
+        {priceBuy !== undefined && (
+          <span className="block text-xs text-slate-500 dark:text-slate-400">
+            Compra {priceFormatter.format(priceBuy)}
+          </span>
+        )}
+      </span>
+    </div>
   );
 };
 

@@ -23,11 +23,6 @@ const pricesSlice = createSlice({
     bestBuy: [],
     bestSell: [],
     bestSpread: [],
-    // Proveedor que sale segundo en el podio, con su precio: permite decirle al
-    // usuario contra quien se compara en vez de un vago "la siguiente opcion".
-    // null cuando todos empatan en el primer puesto o hay un solo dato.
-    runnerUpBuy: null,
-    runnerUpSell: null,
     // Si el podio se calculo solo con proveedores 24/7. Es false cuando ninguno
     // lo es y hubo que caer a la lista completa: ahi la tarjeta no puede decir
     // que el ganador opera a toda hora.
@@ -52,8 +47,6 @@ const pricesSlice = createSlice({
       state.bestBuy = [];
       state.bestSell = [];
       state.bestSpread = [];
-      state.runnerUpBuy = null;
-      state.runnerUpSell = null;
       state.podiumIs24x7 = false;
       state.references = [];
     },
@@ -131,21 +124,6 @@ const pricesSlice = createSlice({
         state.bestSell = bestSell;
         state.bestSpread = bestSpread;
 
-        // Segundo mejor precio *distinto*: los empates en el primer puesto no
-        // cuentan como runner-up, si no la diferencia mostrada seria cero.
-        const asks = [...new Set(dataForBest.filter(p => p.ask > 0).map(p => p.ask))].sort((a, b) => a - b);
-        const bids = [...new Set(dataForBest.filter(p => p.bid > 0).map(p => p.bid))].sort((a, b) => b - a);
-
-        // Si varios empatan en el segundo puesto se nombra al primero que
-        // aparece: alcanza para que el usuario sepa contra que se compara.
-        const runnerUp = (price, field) => {
-          if (price === undefined) return null;
-          const provider = dataForBest.find(p => p[field] === price);
-          return provider ? { prettyName: provider.prettyName, price } : null;
-        };
-
-        state.runnerUpBuy = runnerUp(asks[1], "ask");
-        state.runnerUpSell = runnerUp(bids[1], "bid");
         state.podiumIs24x7 = bestProviders.length > 0;
 
         state.lastFetchedAt = Date.now();
